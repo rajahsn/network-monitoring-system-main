@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard | NetGuard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Real-Time Network Dashboard</h1>
+        <p class="text-secondary mb-0">Live traffic, threat alerts, and infrastructure health.</p>
+    </div>
+    {% if current_user.role in ['admin', 'security_analyst'] %}
+    <button id="runDetectionBtn" class="btn btn-warning">Run Threat Detection</button>
+    {% endif %}
+</div>
+
+<div id="alertContainer"></div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <p>Total Traffic</p>
+            <h2 id="totalTraffic">0</h2>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <p>Active Users</p>
+            <h2 id="activeUsers">0</h2>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <p>Active IPs</p>
+            <h2 id="activeIps">0</h2>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <p>Blocked IPs</p>
+            <h2 id="blockedIps">0</h2>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <p>CPU Load</p>
+            <h2 id="cpuLoad">0%</h2>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-xl-8">
+        <section class="panel-glass h-100 p-3 p-lg-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="h5 mb-0">Traffic Flow (last 15 min)</h3>
+                <span class="small text-secondary">Auto-refresh: 5s</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="trafficChart"></canvas>
+            </div>
+        </section>
+    </div>
+    <div class="col-12 col-xl-4">
+        <section class="panel-glass h-100 p-3 p-lg-4">
+            <h3 class="h5 mb-3">Role Distribution</h3>
+            <div class="chart-container">
+                <canvas id="roleChart"></canvas>
+            </div>
+        </section>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-xl-8">
+        <section class="panel-glass p-3 p-lg-4">
+            <h3 class="h5 mb-3">Recent Network Logs</h3>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle small mb-0">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Source IP</th>
+                            <th>Endpoint</th>
+                            <th>Status</th>
+                            <th>Latency</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <div class="col-12 col-xl-4">
+        <section class="panel-glass p-3 p-lg-4 mb-3">
+            <h3 class="h5 mb-3">Threat Alerts</h3>
+            <ul id="alertsList" class="list-group list-group-flush"></ul>
+        </section>
+        <section class="panel-glass p-3 p-lg-4">
+            <h3 class="h5 mb-3">Blocked IP List</h3>
+            <ul id="blockedList" class="list-group list-group-flush"></ul>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.NETGUARD_USER_ROLE = "{{ current_user.role }}";
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Login | NetGuard{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center min-vh-75">
+    <div class="col-12 col-md-7 col-lg-5 col-xl-4">
+        <section class="panel-glass p-4 p-lg-5">
+            <h1 class="h3 fw-bold mb-1">Secure Login</h1>
+            <p class="text-secondary mb-4">Access the real-time network monitoring dashboard.</p>
+
+            <form method="post" action="{{ url_for('auth.login') }}" class="d-grid gap-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div>
+                    <label class="form-label">Username</label>
+                    <input name="username" type="text" class="form-control" placeholder="Enter username" required>
+                </div>
+                <div>
+                    <label class="form-label">Password</label>
+                    <input name="password" type="password" class="form-control" placeholder="Enter password" required>
+                </div>
+                <button class="btn btn-primary w-100" type="submit">Login</button>
+            </form>
+
+            <div class="mt-4 small text-secondary">
+                Demo users: admin/admin123, analyst/analyst123, viewer/viewer123
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

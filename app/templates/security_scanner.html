@@ -1,0 +1,685 @@
+{% extends "base.html" %}
+
+{% block title %}Security Scanner - NetGuard{% endblock %}
+
+{% block head_extra %}
+<style>
+    .scanner-card {
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        border: 1px solid #2d3436;
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+    .scanner-card h4 {
+        color: #74b9ff;
+        margin-bottom: 1rem;
+        border-bottom: 1px solid #2d3436;
+        padding-bottom: 0.5rem;
+    }
+    .result-card {
+        background: #0c0c1d;
+        border: 1px solid #2d3436;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-top: 1rem;
+    }
+    .risk-high { color: #ff7675; border-left: 4px solid #ff7675; }
+    .risk-medium { color: #fdcb6e; border-left: 4px solid #fdcb6e; }
+    .risk-low { color: #00b894; border-left: 4px solid #00b894; }
+    .risk-safe { color: #00b894; border-left: 4px solid #00b894; }
+    .progress-bar-custom {
+        height: 8px;
+        border-radius: 4px;
+        background: #2d3436;
+    }
+    .progress-fill {
+        height: 100%;
+        border-radius: 4px;
+        transition: width 0.3s ease;
+    }
+    .progress-high { background: #ff7675; }
+    .progress-medium { background: #fdcb6e; }
+    .progress-low { background: #00b894; }
+    .indicator-badge {
+        display: inline-block;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        margin: 0.25rem;
+        background: #2d3436;
+        color: #dfe6e9;
+    }
+    .sample-pdf-card {
+        background: #0c0c1d;
+        border: 1px solid #2d3436;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    .safe-badge { color: #00b894; }
+    .unsafe-badge { color: #ff7675; }
+    .tab-btn {
+        background: transparent;
+        border: 1px solid #2d3436;
+        color: #dfe6e9;
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        margin-right: 0.5rem;
+        transition: all 0.2s;
+    }
+    .tab-btn:hover, .tab-btn.active {
+        background: #74b9ff;
+        color: #0c0c1d;
+        border-color: #74b9ff;
+    }
+    .loading-spinner {
+        border: 2px solid #2d3436;
+        border-top: 2px solid #74b9ff;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        animation: spin 1s linear infinite;
+        display: inline-block;
+    }
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    .feature-list {
+        list-style: none;
+        padding: 0;
+    }
+    .feature-list li {
+        padding: 0.25rem 0;
+        font-size: 0.9rem;
+    }
+    .feature-list li::before {
+        content: "✓";
+        color: #00b894;
+        margin-right: 0.5rem;
+    }
+    .threat-list li::before {
+        content: "⚠";
+        color: #ff7675;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h2 class="mb-4"><i class="fas fa-shield-alt"></i> Security Scanner</h2>
+    <p class="text-muted mb-4">Analyze emails, URLs, and PDF files for potential threats using ML-based detection.</p>
+    
+    <!-- Navigation Tabs -->
+    <div class="mb-4">
+        <button class="tab-btn active" onclick="switchTab('text')">Text/URL Analysis</button>
+        <button class="tab-btn" onclick="switchTab('email')">Email Analysis</button>
+        <button class="tab-btn" onclick="switchTab('pdf')">PDF Scanner</button>
+        <button class="tab-btn" onclick="switchTab('samples')">Sample PDFs</button>
+    </div>
+
+    <!-- Text/URL Analysis Tab -->
+    <div id="tab-text" class="tab-content">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="scanner-card">
+                    <h4>Analyze Text Content</h4>
+                    <form id="textForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <textarea class="form-control bg-dark text-light border-secondary" 
+                                      id="textInput" rows="6" 
+                                      placeholder="Paste text content, email body, or message here..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <span class="btn-text">Analyze Text</span>
+                            <span class="loading-spinner d-none"></span>
+                        </button>
+                    </form>
+                    <div id="textResult" class="result-card d-none"></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="scanner-card">
+                    <h4>Analyze URL</h4>
+                    <form id="urlForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <input type="url" class="form-control bg-dark text-light border-secondary" 
+                                   id="urlInput" placeholder="https://example.com/suspicious-link">
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <span class="btn-text">Analyze URL</span>
+                            <span class="loading-spinner d-none"></span>
+                        </button>
+                    </form>
+                    <div id="urlResult" class="result-card d-none"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Analysis Tab -->
+    <div id="tab-email" class="tab-content d-none">
+        <div class="row">
+            <div class="col-md-8 mx-auto">
+                <div class="scanner-card">
+                    <h4>Analyze Email for Scams</h4>
+                    <form id="emailForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label class="form-label">Sender Email</label>
+                            <input type="email" class="form-control bg-dark text-light border-secondary" 
+                                   id="emailSender" placeholder="sender@example.com">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Subject</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" 
+                                   id="emailSubject" placeholder="Email subject line...">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Body</label>
+                            <textarea class="form-control bg-dark text-light border-secondary" 
+                                      id="emailBody" rows="8" 
+                                      placeholder="Paste email body content here..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <span class="btn-text">Analyze Email</span>
+                            <span class="loading-spinner d-none"></span>
+                        </button>
+                    </form>
+                    <div id="emailResult" class="result-card d-none"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PDF Scanner Tab -->
+    <div id="tab-pdf" class="tab-content d-none">
+        <div class="row">
+            <div class="col-md-8 mx-auto">
+                <div class="scanner-card">
+                    <h4>PDF Security Scanner</h4>
+                    <p class="text-muted">Upload a PDF file to analyze it for:</p>
+                    <ul class="feature-list">
+                        <li>Embedded JavaScript and malicious code</li>
+                        <li>Hidden executable files</li>
+                        <li>Suspicious external links</li>
+                        <li>Phishing content and social engineering</li>
+                        <li>Encrypted/obfuscated content</li>
+                    </ul>
+                    <form id="pdfForm" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <input type="file" class="form-control bg-dark text-light border-secondary" 
+                                   id="pdfInput" accept=".pdf">
+                            <div class="form-text text-muted">Maximum file size: 10MB</div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <span class="btn-text">Scan PDF</span>
+                            <span class="loading-spinner d-none"></span>
+                        </button>
+                    </form>
+                    <div id="pdfResult" class="result-card d-none"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sample PDFs Tab -->
+    <div id="tab-samples" class="tab-content d-none">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="scanner-card">
+                    <h4 class="safe-badge">Safe PDF Examples</h4>
+                    <p class="text-muted">These represent typical safe PDF documents:</p>
+                    {% for pdf in sample_safe_pdfs %}
+                    <div class="sample-pdf-card">
+                        <h6>{{ pdf.name }}</h6>
+                        <p class="text-muted small">{{ pdf.description }}</p>
+                        <ul class="feature-list">
+                            {% for feature in pdf.features %}
+                            <li>{{ feature }}</li>
+                            {% endfor %}
+                        </ul>
+                        <span class="indicator-badge safe-badge">Expected: {{ pdf.expected_verdict }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="scanner-card">
+                    <h4 class="unsafe-badge">Unsafe PDF Examples</h4>
+                    <p class="text-muted">These represent common malicious PDF patterns:</p>
+                    {% for pdf in sample_unsafe_pdfs %}
+                    <div class="sample-pdf-card">
+                        <h6>{{ pdf.name }}</h6>
+                        <p class="text-muted small">{{ pdf.description }}</p>
+                        <ul class="feature-list threat-list">
+                            {% for threat in pdf.threats %}
+                            <li>{{ threat }}</li>
+                            {% endfor %}
+                        </ul>
+                        <span class="indicator-badge unsafe-badge">Expected: {{ pdf.expected_verdict }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="alert alert-info mt-3">
+            <strong>Note:</strong> Example PDF files are available in the <code>/static/sample_pdfs/</code> directory for testing the scanner.
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function switchTab(tabName) {
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.add('d-none');
+    });
+    // Show selected tab
+    document.getElementById('tab-' + tabName).classList.remove('d-none');
+    
+    // Update button states
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    event.target.classList.add('active');
+}
+
+function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.content || 
+           document.querySelector('input[name="csrf_token"]')?.value || '';
+}
+
+function showLoading(form) {
+    form.querySelector('.btn-text').classList.add('d-none');
+    form.querySelector('.loading-spinner').classList.remove('d-none');
+}
+
+function hideLoading(form) {
+    form.querySelector('.btn-text').classList.remove('d-none');
+    form.querySelector('.loading-spinner').classList.add('d-none');
+}
+
+function getRiskClass(score) {
+    if (score >= 70) return 'risk-high';
+    if (score >= 40) return 'risk-medium';
+    if (score >= 20) return 'risk-low';
+    return 'risk-safe';
+}
+
+function getProgressClass(score) {
+    if (score >= 70) return 'progress-high';
+    if (score >= 40) return 'progress-medium';
+    return 'progress-low';
+}
+
+function renderTextResult(data) {
+    const analysis = data.analysis;
+    const riskClass = getRiskClass(analysis.risk_score);
+    const progressClass = getProgressClass(analysis.risk_score);
+    
+    let html = `
+        <div class="${riskClass}">
+            <h5>${analysis.recommendation}</h5>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Risk Score</span>
+                    <span>${analysis.risk_score}/100</span>
+                </div>
+                <div class="progress-bar-custom">
+                    <div class="progress-fill ${progressClass}" style="width: ${analysis.risk_score}%"></div>
+                </div>
+            </div>
+            <p><strong>ML Prediction:</strong> ${analysis.ml_prediction.is_spam ? 'Spam/Scam' : 'Legitimate'} 
+               (Confidence: ${analysis.ml_prediction.confidence}%)</p>
+    `;
+    
+    if (analysis.suspicious_keywords.length > 0) {
+        html += '<p><strong>Suspicious Keywords Found:</strong></p>';
+        analysis.suspicious_keywords.forEach(kw => {
+            html += `<span class="indicator-badge">${kw}</span>`;
+        });
+        html += '<br><br>';
+    }
+    
+    if (analysis.urls_found.length > 0) {
+        html += `<p><strong>URLs Found:</strong> ${analysis.urls_found.length}</p>`;
+        analysis.url_analysis.forEach(url => {
+            if (url.is_suspicious) {
+                html += `<div class="alert alert-danger py-2">⚠️ ${url.url} (Risk: ${url.risk_score})</div>`;
+            }
+        });
+    }
+    
+    html += '</div>';
+    return html;
+}
+
+function renderUrlResult(data) {
+    const analysis = data.analysis;
+    const riskClass = getRiskClass(analysis.risk_score);
+    const progressClass = getProgressClass(analysis.risk_score);
+    
+    let html = `
+        <div class="${riskClass}">
+            <h5>${analysis.recommendation}</h5>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Risk Score</span>
+                    <span>${analysis.risk_score}/100</span>
+                </div>
+                <div class="progress-bar-custom">
+                    <div class="progress-fill ${progressClass}" style="width: ${analysis.risk_score}%"></div>
+                </div>
+            </div>
+            <p><strong>Domain:</strong> ${analysis.domain}</p>
+    `;
+    
+    if (analysis.indicators.length > 0) {
+        html += '<p><strong>Suspicious Indicators:</strong></p><ul>';
+        analysis.indicators.forEach(ind => {
+            html += `<li>${ind}</li>`;
+        });
+        html += '</ul>';
+    }
+    
+    html += '</div>';
+    return html;
+}
+
+function renderEmailResult(data) {
+    const analysis = data.analysis;
+    const riskClass = getRiskClass(analysis.risk_score);
+    const progressClass = getProgressClass(analysis.risk_score);
+    
+    let html = `
+        <div class="${riskClass}">
+            <h5>${analysis.recommendation}</h5>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Risk Score</span>
+                    <span>${analysis.risk_score}/100</span>
+                </div>
+                <div class="progress-bar-custom">
+                    <div class="progress-fill ${progressClass}" style="width: ${analysis.risk_score}%"></div>
+                </div>
+            </div>
+            <p><strong>ML Prediction:</strong> ${analysis.ml_prediction.is_spam ? 'Spam/Scam' : 'Legitimate'} 
+               (Confidence: ${analysis.ml_prediction.confidence}%)</p>
+    `;
+    
+    if (analysis.email_analysis.sender) {
+        html += `<p><strong>Sender:</strong> ${analysis.email_analysis.sender}</p>`;
+    }
+    
+    if (analysis.suspicious_keywords.length > 0) {
+        html += '<p><strong>Suspicious Keywords:</strong></p>';
+        analysis.suspicious_keywords.forEach(kw => {
+            html += `<span class="indicator-badge">${kw}</span>`;
+        });
+        html += '<br><br>';
+    }
+    
+    if (analysis.url_analysis.length > 0) {
+        html += '<p><strong>URL Analysis:</strong></p>';
+        analysis.url_analysis.forEach(url => {
+            const urlRiskClass = getRiskClass(url.risk_score);
+            html += `<div class="alert ${url.is_suspicious ? 'alert-danger' : 'alert-success'} py-2">
+                ${url.is_suspicious ? '⚠️' : '✓'} ${url.url} - ${url.recommendation}
+            </div>`;
+        });
+    }
+    
+    html += '</div>';
+    return html;
+}
+
+function renderPdfResult(data) {
+    const scan = data.scan_result;
+    const riskClass = getRiskClass(scan.risk_score);
+    const progressClass = getProgressClass(scan.risk_score);
+    
+    let html = `
+        <div class="${riskClass}">
+            <h5>${scan.verdict}</h5>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Risk Score</span>
+                    <span>${scan.risk_score}/100</span>
+                </div>
+                <div class="progress-bar-custom">
+                    <div class="progress-fill ${progressClass}" style="width: ${scan.risk_score}%"></div>
+                </div>
+            </div>
+            <p><strong>File:</strong> ${scan.filename} (${(scan.file_size / 1024).toFixed(1)} KB, ${scan.page_count} pages)</p>
+    `;
+    
+    // Security Features
+    html += '<div class="row mb-3">';
+    const features = [
+        { name: 'JavaScript', val: scan.has_javascript },
+        { name: 'Embedded Files', val: scan.has_embedded_files },
+        { name: 'External Links', val: scan.has_external_links },
+        { name: 'Form Fields', val: scan.has_form_fields },
+        { name: 'Encrypted', val: scan.has_encrypted_content }
+    ];
+    features.forEach(f => {
+        html += `
+            <div class="col-6 col-md-4">
+                <span class="${f.val ? 'text-danger' : 'text-success'}">
+                    ${f.val ? '⚠️' : '✓'} ${f.name}: ${f.val ? 'Yes' : 'No'}
+                </span>
+            </div>
+        `;
+    });
+    html += '</div>';
+    
+    // Suspicious Content
+    if (scan.suspicious_content.length > 0) {
+        html += '<p><strong>Suspicious Content Detected:</strong></p><ul>';
+        scan.suspicious_content.forEach(item => {
+            html += `<li>${item}</li>`;
+        });
+        html += '</ul>';
+    }
+    
+    // Suspicious URLs in PDF
+    if (scan.suspicious_urls.length > 0) {
+        html += '<p><strong>Suspicious URLs Found:</strong></p>';
+        scan.suspicious_urls.forEach(url => {
+            html += `<div class="alert alert-danger py-2">⚠️ ${url.url} (Risk: ${url.risk_score})</div>`;
+        });
+    }
+    
+    // Metadata
+    if (Object.keys(scan.metadata).length > 0) {
+        html += '<p><strong>Metadata:</strong></p><ul>';
+        for (const [key, value] of Object.entries(scan.metadata).slice(0, 5)) {
+            html += `<li>${key}: ${value}</li>`;
+        }
+        html += '</ul>';
+    }
+    
+    // Recommendations
+    html += '<p><strong>Recommendations:</strong></p><ul>';
+    scan.recommendations.forEach(rec => {
+        html += `<li>${rec}</li>`;
+    });
+    html += '</ul></div>';
+    
+    return html;
+}
+
+// Text Analysis Form
+document.getElementById('textForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const form = this;
+    const resultDiv = document.getElementById('textResult');
+    const text = document.getElementById('textInput').value;
+    
+    if (!text.trim()) {
+        alert('Please enter text to analyze');
+        return;
+    }
+    
+    showLoading(form);
+    resultDiv.classList.add('d-none');
+    
+    try {
+        const response = await fetch('/api/analyze-text', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken()
+            },
+            body: JSON.stringify({ text: text })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            resultDiv.innerHTML = renderTextResult(data);
+            resultDiv.classList.remove('d-none');
+        } else {
+            alert(data.error || 'Analysis failed');
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    } finally {
+        hideLoading(form);
+    }
+});
+
+// URL Analysis Form
+document.getElementById('urlForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const form = this;
+    const resultDiv = document.getElementById('urlResult');
+    const url = document.getElementById('urlInput').value;
+    
+    if (!url.trim()) {
+        alert('Please enter a URL to analyze');
+        return;
+    }
+    
+    showLoading(form);
+    resultDiv.classList.add('d-none');
+    
+    try {
+        const response = await fetch('/api/analyze-url', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken()
+            },
+            body: JSON.stringify({ url: url })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            resultDiv.innerHTML = renderUrlResult(data);
+            resultDiv.classList.remove('d-none');
+        } else {
+            alert(data.error || 'Analysis failed');
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    } finally {
+        hideLoading(form);
+    }
+});
+
+// Email Analysis Form
+document.getElementById('emailForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const form = this;
+    const resultDiv = document.getElementById('emailResult');
+    const sender = document.getElementById('emailSender').value;
+    const subject = document.getElementById('emailSubject').value;
+    const body = document.getElementById('emailBody').value;
+    
+    if (!subject && !body) {
+        alert('Please enter subject or body');
+        return;
+    }
+    
+    showLoading(form);
+    resultDiv.classList.add('d-none');
+    
+    try {
+        const response = await fetch('/api/analyze-email', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken()
+            },
+            body: JSON.stringify({ sender, subject, body })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            resultDiv.innerHTML = renderEmailResult(data);
+            resultDiv.classList.remove('d-none');
+        } else {
+            alert(data.error || 'Analysis failed');
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    } finally {
+        hideLoading(form);
+    }
+});
+
+// PDF Scan Form
+document.getElementById('pdfForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const form = this;
+    const resultDiv = document.getElementById('pdfResult');
+    const fileInput = document.getElementById('pdfInput');
+    
+    if (!fileInput.files || fileInput.files.length === 0) {
+        alert('Please select a PDF file');
+        return;
+    }
+    
+    const file = fileInput.files[0];
+    if (file.size > 10 * 1024 * 1024) {
+        alert('File size exceeds 10MB limit');
+        return;
+    }
+    
+    showLoading(form);
+    resultDiv.classList.add('d-none');
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    try {
+        const response = await fetch('/api/scan-pdf', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCsrfToken()
+            },
+            body: formData
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            resultDiv.innerHTML = renderPdfResult(data);
+            resultDiv.classList.remove('d-none');
+        } else {
+            alert(data.error || 'Scan failed');
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    } finally {
+        hideLoading(form);
+    }
+});
+</script>
+{% endblock %}

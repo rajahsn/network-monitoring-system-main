@@ -1,0 +1,6 @@
+{
+  "attributes": {
+    "title": "netguard-events-*",
+    "timeFieldName": "@timestamp"
+  }
+}

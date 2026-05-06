@@ -1,0 +1,27 @@
+filebeat.inputs:
+  - type: httpjson
+    interval: 5s
+    request.url: "http://host.docker.internal:5000/integrations/kibana/events?limit=500"
+    request.method: GET
+    request.transforms:
+      - set:
+          target: header.X-Integration-Key
+          value: "change-integration-key"
+    response.split:
+      target: body.events
+
+auto_configure: true
+
+processors:
+  - add_fields:
+      target: ""
+      fields:
+        service.name: "netguard"
+        event.module: "network_security"
+
+output.elasticsearch:
+  hosts: ["http://localhost:9200"]
+  index: "netguard-events-%{+yyyy.MM.dd}"
+
+setup.kibana:
+  host: "http://localhost:5601"
